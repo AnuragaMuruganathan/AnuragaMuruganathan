@@ -24,7 +24,7 @@
 <a name="github-stats"></a>
 <picture>
   <source media="(max-width: 767px)" srcset="assets/stats-mobile.svg">
-  <img src="assets/stats.svg" width="100%" alt="GitHub stats, contribution activity and most used languages">
+  <img src="assets/stats.svg" width="100%" alt="GitHub stats, recent activity and most used languages">
 </picture>
 </div>
 

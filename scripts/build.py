@@ -30,10 +30,12 @@ FADE_IN = "@keyframes in{from{opacity:0;transform:translateY(4px)}}.in{animation
 QUERY_META = """query($login:String!){ user(login:$login){
   repositories(ownerAffiliations:OWNER, privacy:PUBLIC){ totalCount }
   starredRepositories{ totalCount }
+  recent: repositories(ownerAffiliations:OWNER, privacy:PUBLIC, isFork:false, first:6,
+      orderBy:{field:PUSHED_AT, direction:DESC}){ nodes{ name pushedAt primaryLanguage{ name color } } }
   pinnedItems(first:6, types:REPOSITORY){ nodes{ ... on Repository{
     name description url isPrivate stargazerCount primaryLanguage{ name color } } } }
   contributionsCollection{ contributionCalendar{ totalContributions
-    weeks{ contributionDays{ date weekday contributionCount contributionLevel } } } }
+    weeks{ contributionDays{ contributionCount } } } }
 }}"""
 
 QUERY_LANGS = """query($login:String!, $after:String){ user(login:$login){
@@ -108,7 +110,7 @@ def collect(cfg: dict, token: str) -> dict:
 
     return {
         "total": cal["totalContributions"],
-        "weeks": cal["weeks"],
+        "recent": [r for r in user["recent"]["nodes"] if r["name"].lower() != login.lower()][:5],
         "streak": streak,
         "repos": user["repositories"]["totalCount"],
         "starred": user["starredRepositories"]["totalCount"],
@@ -274,51 +276,34 @@ def about_tech(cfg: dict, mobile: bool) -> str:
     return c.svg()
 
 
-LEVELS = {
-    "NONE": "#161b22",
-    "FIRST_QUARTILE": "#0e4429",
-    "SECOND_QUARTILE": "#006d32",
-    "THIRD_QUARTILE": "#26a641",
-    "FOURTH_QUARTILE": "#39d353",
-}
+def short_date(iso: str, today: dt.date) -> str:
+    d = dt.date.fromisoformat(iso[:10])
+    return f"{d:%b} {d.day}" if d.year == today.year else f"{d:%b} {d.day}, {d.year}"
 
 
-def heatmap(c: Canvas, weeks: list, x: float, y: float, pitch: float, cell: float) -> float:
-    """Draw month labels, weekday labels and the grid with its top-left cell at (x, y). Returns legend baseline."""
-    for label, row in (("Mon", 1), ("Wed", 3), ("Fri", 5)):
-        c.text(x - 40, y + row * pitch + cell * 0.82, label, 11, 400, C["soft"])
-    months = []
-    for wi, w in enumerate(weeks):
-        for d in w["contributionDays"]:
-            if d["date"].endswith("-01"):
-                months.append((wi, d["date"]))
-                break
-    first = weeks[0]["contributionDays"][0]["date"]
-    if not months or months[0][0] >= 3:
-        months.insert(0, (0, first))
-    for wi, date in months:
-        if wi > len(weeks) - 2:
-            continue
-        label = dt.date.fromisoformat(date).strftime("%b")
-        c.text(x + wi * pitch, y - 9, label, 11, 400, C["soft"])
-    for wi, w in enumerate(weeks):
-        cells = []
-        for d in w["contributionDays"]:
-            cy = y + d["weekday"] * pitch
-            tip = f'{d["contributionCount"]} contributions on {d["date"]}'
-            cells.append(f'<rect x="{n(x + wi * pitch)}" y="{n(cy)}" width="{n(cell)}" height="{n(cell)}" rx="2" '
-                         f'fill="{LEVELS.get(d["contributionLevel"], LEVELS["NONE"])}" '
-                         f'stroke="#ffffff" stroke-opacity=".04"><title>{tip}</title></rect>')
-        c.add(f'<g class="wk" style="animation-delay:{wi * 14}ms">{"".join(cells)}</g>')
-    ly = y + 7 * pitch + 12
-    gx_end = x + len(weeks) * pitch - (pitch - cell)
-    lx = gx_end - 5 * pitch - 28
-    c.text(lx - 6, ly + cell * 0.82, "Less", 11, 400, C["soft"], anchor="end")
-    for i, col in enumerate(LEVELS.values()):
-        c.add(f'<rect x="{n(lx + i * pitch)}" y="{n(ly)}" width="{n(cell)}" height="{n(cell)}" rx="2" fill="{col}" '
-              f'stroke="#ffffff" stroke-opacity=".04"/>')
-    c.text(lx + 5 * pitch + 3, ly + cell * 0.82, "More", 11, 400, C["soft"])
-    return ly + cell
+def recent_activity(c: Canvas, repos: list[dict], x: float, y: float, right: float, today: dt.date,
+                    row: float = 27) -> float:
+    """Timeline of the most recently pushed repos; y is the centre of the first row. Returns the last row's centre."""
+    if not repos:
+        c.text(x, baseline(y, 14), "No public activity yet", 14, 400, C["soft"])
+        return y
+    last = y + (len(repos) - 1) * row
+    c.add(f'<line x1="{n(x + 5)}" y1="{n(y)}" x2="{n(x + 5)}" y2="{n(last)}" stroke="{C["border"]}" stroke-width="2"/>')
+    lang_x = right - 158
+    for i, repo in enumerate(repos):
+        cy = y + i * row
+        c.add(f'<g class="in" style="animation-delay:{i * 80}ms">')
+        fill = C["purple"] if i == 0 else C["bg"]
+        c.add(f'<circle cx="{n(x + 5)}" cy="{n(cy)}" r="5" fill="{fill}" stroke="{C["purple"]}" stroke-width="2"/>')
+        name, size = TYPE.fit(repo["name"], 14, 500, lang_x - (x + 24) - 14, 12)
+        c.text(x + 24, baseline(cy, size), name, size, 500, C["text"])
+        lang = repo.get("primaryLanguage")
+        if lang:
+            c.add(f'<circle cx="{n(lang_x + 4)}" cy="{n(cy)}" r="4" fill="{lang.get("color") or C["violet"]}"/>')
+            c.text(lang_x + 15, baseline(cy, 13), lang["name"], 13, 400, C["soft"])
+        c.text(right, baseline(cy, 13), short_date(repo["pushedAt"], today), 13, 400, C["soft"], anchor="end")
+        c.add("</g>")
+    return last
 
 
 def donut(c: Canvas, langs: list[dict], cx: float, cy: float, r: float, sw: float) -> None:
@@ -351,10 +336,12 @@ def lang_legend(c: Canvas, langs: list[dict], x: float, cy: float, right: float)
 def stats(cfg: dict, data: dict, mobile: bool) -> str:
     width = NARROW if mobile else WIDE
     langs_txt = ", ".join(f"{l['name']} {l['pct']}%" for l in data["languages"]) or "no data yet"
+    recent_txt = ", ".join(r["name"] for r in data["recent"]) or "none yet"
     title = (f"GitHub stats: {data['total']:,} contributions in the last year, current streak {data['streak']} "
-             f"days, {data['repos']} public repositories, {data['starred']} starred. Most used languages: {langs_txt}.")
+             f"days, {data['repos']} public repositories, {data['starred']} starred. Recently active: {recent_txt}. "
+             f"Most used languages: {langs_txt}.")
     c = Canvas(width, 0, title)
-    c.css.append("@keyframes cell{from{opacity:0}}.wk{animation:cell .5s ease-out both}" + FADE_IN)
+    c.css.append(FADE_IN)
     c.add(f'<line x1="0" y1="0.5" x2="{width}" y2="0.5" stroke="{C["border"]}"/>')
     heading(c, 8, 40, "chart", "GitHub Stats")
 
@@ -380,16 +367,15 @@ def stats(cfg: dict, data: dict, mobile: bool) -> str:
         c.add("</g>")
     cards_bottom = 60 + (len(cards) // cols) * (ch + gap) - gap
 
-    year = data["weeks"][-1]["contributionDays"][-1]["date"][:4]
     updated = data["today"]
     stamp = f"Updated {updated:%b} {updated.day}, {updated.year} · live from the GitHub API"
 
     if mobile:
-        weeks = data["weeks"][-26:]
-        ay = cards_bottom + 40
-        c.text(14, ay, "Contribution Activity (last 6 months)", 16, 600, C["text"])
-        legend_bottom = heatmap(c, weeks, 52, ay + 36, 16.5, 13)
-        ly = legend_bottom + 44
+        ay = cards_bottom + 42
+        c.add(icon("history", 8, ay - 17, 21, C["purple"], 1.8))
+        c.text(38, ay, "Recent Activity", 16, 600, C["text"])
+        rows_bottom = recent_activity(c, data["recent"], 12, ay + 32, width - 12, updated)
+        ly = rows_bottom + 54
         c.add(icon("code", 8, ly - 17, 21, C["purple"], 1.8))
         c.text(38, ly, "Most Used Languages", 16, 600, C["text"])
         dcy = ly + 76
@@ -402,9 +388,10 @@ def stats(cfg: dict, data: dict, mobile: bool) -> str:
         c.text(width - 10, c.h - 10, stamp, 10.5, 400, C["muted"], anchor="end")
     else:
         ay = cards_bottom + 46
-        c.text(14, ay, f"Contribution Activity ({year})", 16, 600, C["text"])
-        legend_bottom = heatmap(c, data["weeks"], 56, ay + 34, 11.1, 9)
         divider_x = 666
+        c.add(icon("history", 8, ay - 16, 21, C["purple"], 1.8))
+        c.text(39, ay, "Recent Activity", 16, 600, C["text"])
+        rows_bottom = recent_activity(c, data["recent"], 12, ay + 34, divider_x - 26, updated)
         lx = divider_x + 26
         c.add(icon("code", lx, ay - 16, 21, C["purple"], 1.8))
         c.text(lx + 31, ay, "Most Used Languages", 16, 600, C["text"])
@@ -414,7 +401,7 @@ def stats(cfg: dict, data: dict, mobile: bool) -> str:
             lang_legend(c, data["languages"], lx + 140, dcy, width - 14)
         else:
             c.text(lx, dcy, "No language data yet", 14, 400, C["soft"])
-        c.h = max(legend_bottom, dcy + 60) + 24
+        c.h = max(rows_bottom + 14, dcy + 60) + 24
         c.add(f'<line x1="{divider_x}" y1="{n(ay - 22)}" x2="{divider_x}" y2="{n(c.h - 30)}" stroke="{C["border"]}"/>')
         c.text(width - 12, c.h - 8, stamp, 10.5, 400, C["muted"], anchor="end")
     return c.svg()
@@ -505,7 +492,7 @@ def readme(cfg: dict, data: dict) -> str:
 
 <div>
 <a name="github-stats"></a>
-{picture("stats", "GitHub stats, contribution activity and most used languages")}
+{picture("stats", "GitHub stats, recent activity and most used languages")}
 </div>
 
 <div>
