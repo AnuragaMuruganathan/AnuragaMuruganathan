@@ -1,0 +1,58 @@
+{
+  "login": "AnuragaMuruganathan",
+  "first_name": "Anuraga",
+  "roles": ["AI Engineer", "Full Stack Developer", "GenAI Enthusiast"],
+  "tagline": "I build AI-powered products and immersive web experiences that solve real-world problems.",
+  "about": "An AI & Full Stack Developer who loves turning ideas into intelligent, scalable and aesthetic products. I work at the intersection of AI, cloud and modern web to create solutions with real impact.",
+  "focus": [
+    { "icon": "rocket", "label": "Currently:", "text": "Building GenAI & AI agents" },
+    { "icon": "book", "label": "Learning:", "text": "Advanced LLMs, MLOps, and System Design" },
+    { "icon": "target", "label": "Goal:", "text": "Build mindful, meaningful tech for people" }
+  ],
+  "tech": [
+    { "logo": "python", "label": "Python" },
+    { "logo": "java", "label": "Java" },
+    { "logo": "typescript", "label": "TS" },
+    { "logo": "react", "label": "React" },
+    { "logo": "angular", "label": "Angular" },
+    { "logo": "nextjs", "label": "Next.js" },
+    { "logo": "nodejs", "label": "Node.js" },
+    { "logo": "spring", "label": "Spring Boot" },
+    { "logo": "fastapi", "label": "FastAPI" },
+    { "logo": "tensorflow", "label": "TensorFlow" },
+    { "logo": "pytorch", "label": "PyTorch" },
+    { "logo": "gcp", "label": "GCP" },
+    { "logo": "aws", "label": "AWS" },
+    { "logo": "azure", "label": "Azure" },
+    { "logo": "docker", "label": "Docker" },
+    { "logo": "mongodb", "label": "MongoDB" },
+    { "logo": "mysql", "label": "MySQL" }
+  ],
+  "languages": {
+    "top": 4,
+    "exclude": ["HTML", "CSS", "SCSS", "Less", "Dockerfile", "Shell", "PowerShell", "Batchfile", "Makefile", "Procfile"],
+    "merge": { "Jupyter Notebook": "Python" },
+    "colors": {
+      "Python": "#8b5cf6",
+      "TypeScript": "#3b82f6",
+      "Java": "#f59e0b",
+      "JavaScript": "#facc15",
+      "PHP": "#ec4899",
+      "Go": "#22d3ee",
+      "C++": "#f43f5e"
+    },
+    "fallback_colors": ["#14b8a6", "#f97316", "#84cc16", "#e879f9"],
+    "other_color": "#6b7280"
+  },
+  "pinned_descriptions": {
+    "chatbot-using-gemini-api": "A conversational AI chatbot using Google Gemini API.",
+    "GCP-Image-explicit-Moderation-": "Image moderation using Google Cloud Vision.",
+    "Invisible_cloak": "Computer vision project for real-time invisibility effect.",
+    "Nexa---AI-": "A GenAI-powered assistant for task automation."
+  },
+  "connect": [
+    { "icon": "linkedin", "label": "LinkedIn", "url": "https://www.linkedin.com/in/anuraga-muruganathan" },
+    { "icon": "instagram", "label": "Instagram", "url": "https://www.instagram.com/i_am_anuraga" },
+    { "icon": "mail", "label": "anuraga.m@outlook.com", "url": "mailto:anuraga.m@outlook.com" }
+  ]
+}
